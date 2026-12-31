@@ -81,17 +81,41 @@ allowed_formats:
   - "xls"
   - "xlsx"
 
-# AdminLevel admin_config for admin levels 1, 2 and 3
-admin:
-  # South Ethiopia (2023) is not in the global p-codes, where its zones are
-  # under SNNP. RapidFuzz otherwise matches it to South West Ethiopia (ET11).
-  - admin_name_mappings:
-      "ETH|South Ethiopia": "ET07"
-  - {}
-  # Maekel Adiyabo is not in the global p-codes. RapidFuzz otherwise matches it
-  # to another North Western Adiyabo woreda, giving a false p-code mismatch.
-  - admin_fuzzy_dont:
-      - "ET0101|maekel adiyabo"
+# Match on names only as source p-codes are for other places in the global p-codes
+# eg. MZ01 is Cabo Delgado in the source but Niassa in the global p-codes
+matching_exceptions:
+  - "MOZ"
+
+# Source names that differ from those in the global p-codes
+admin_name_mappings:
+  1:
+    "MOZ|Maputo City": "MOZ.011"  # Cidade de Maputo
+
+# Would match Cidade da Matola and, where the source has the wrong admin 1, Namacurra
+admin_fuzzy_dont:
+  - "MOZ|cidade de maputo"
+  - "MOZ|marara"
+
+# Units in the global p-codes whose boundaries differ clearly from those that the
+# source uses: at least 25% of the old unit is now in other units or at least 25% of
+# the current unit was in other units. P-codes are left blank for these. Units that
+# changed less or are not known to have changed keep their p-codes
+changed_pcodes:
+  MOZ:
+    [
+      MOZ.001.001, MOZ.001.004, MOZ.002.005, MOZ.002.007, MOZ.003.001, MOZ.003.017,
+      MOZ.003.020, MOZ.004.001, MOZ.004.007, MOZ.004.009, MOZ.005.001, MOZ.005.003,
+      MOZ.005.004, MOZ.006.001, MOZ.009.001, MOZ.009.004, MOZ.009.012, MOZ.009.014
+    ]
+changed_pcodes_other_admin1: []
+
+# Leave only admin 2 p-codes blank as the source has each pair's p-codes the other way
+# round from the global p-codes
+no_admin2_pcode_admin2s:
+  - "SOM|Bondhere"
+  - "SOM|Cabdulasis"
+  - "SOM|Heliwa"
+  - "SOM|Hodan"
 
 org:
   url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vSfBWvSu3fKA743VvHtgf-pIGkYH7zhy-NP7DZgEV9_a6YU7vtCeWhbLM56aUL1iIfrfv5UBvvjVt7B/pub?gid=1236872623&single=true&output=csv"

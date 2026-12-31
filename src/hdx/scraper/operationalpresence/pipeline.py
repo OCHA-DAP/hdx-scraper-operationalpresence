@@ -26,6 +26,7 @@ from .date_processing import get_dates_from_filename
 from .org import Org
 from .row import Row
 from .sheet import Sheet
+from hdx.scraper.operationalpresence.changed_pcodes import blank_changed_pcodes
 
 logger = getLogger(__name__)
 
@@ -49,8 +50,14 @@ class Pipeline:
         self._reader = Read.get_reader("hdx")
         self._admins = []
         for i in range(3):
+            admin_config = {
+                "admin_fuzzy_dont": configuration["admin_fuzzy_dont"],
+                "admin_name_mappings": configuration["admin_name_mappings"].get(
+                    i + 1, {}
+                ),
+            }
             admin = AdminLevel(
-                admin_config=configuration["admin"][i],
+                admin_config,
                 admin_level=i + 1,
                 retriever=self._reader,
             )
@@ -59,9 +66,14 @@ class Pipeline:
                     admin_url=AdminLevel.admin_all_pcodes_url,
                     countryiso3s=self._countryiso3s_to_process,
                 )
+                admin.load_legacy_pcodes(
+                    legacy_url=AdminLevel.legacy_admin_all_pcodes_url,
+                    countryiso3s=self._countryiso3s_to_process,
+                )
             else:
                 admin.setup_from_url(countryiso3s=self._countryiso3s_to_process)
-            admin.load_pcode_formats()
+                admin.load_legacy_pcodes(countryiso3s=self._countryiso3s_to_process)
+            admin.load_legacy_pcode_formats()
             self._admins.append(admin)
         self._org = Org(
             datasetinfo=configuration["org"],
@@ -365,7 +377,8 @@ class Pipeline:
                         provider_adm_names.append(provider_adm_name)
                         continue
             provider_adm_names.append("")
-        if adm_code_cols:
+        match_on_names = countryiso3 in self._configuration["matching_exceptions"]
+        if adm_code_cols and not match_on_names:
             adm_codes = [row[x] if x else "" for x in adm_code_cols]
         else:
             adm_codes = ["" for _ in provider_adm_names]
@@ -373,6 +386,17 @@ class Pipeline:
         adm_level, warnings = complete_admins(
             self._admins, countryiso3, provider_adm_names, adm_codes, adm_names
         )
+        if (
+            len(provider_adm_names) > 1
+            and f"{countryiso3}|{provider_adm_names[1]}"
+            in self._configuration["no_admin2_pcode_admin2s"]
+        ):
+            adm_codes[1] = ""
+            adm_names[1] = ""
+        if len(adm_codes) > 1:
+            blank_changed_pcodes(
+                self._configuration, countryiso3, adm_level, adm_codes, adm_names
+            )
         for warning in warnings:
             self._error_handler.add_message(
                 "OperationalPresence",
